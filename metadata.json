@@ -1,0 +1,6 @@
+{
+  "name": "Kasirin",
+  "description": "Aplikasi Kasir dan Penjualan (POS) modern, praktis, dan cepat untuk UMKM.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
