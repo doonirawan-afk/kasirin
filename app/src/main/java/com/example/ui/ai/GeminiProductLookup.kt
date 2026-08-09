@@ -145,7 +145,7 @@ object GeminiProductLookup {
             }
             val purchasePrice = productJson.optDouble("purchasePrice", 0.0)
             val sellingPrice = productJson.optDouble("sellingPrice", 0.0)
-            val stock = productJson.optInt("stock", 10)
+            val stock = productJson.optInt("stock", 0)
             val resSku = productJson.optString("sku", barcode)
 
             Result.success(

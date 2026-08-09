@@ -307,7 +307,8 @@ class SalesViewModel(application: Application) : AndroidViewModel(application) {
         val name = productNameInput.trim()
         val price = productPriceInput.toDoubleOrNull() ?: 0.0
         val purchasePrice = productPurchasePriceInput.toDoubleOrNull() ?: 0.0
-        val stock = productStockInput.toIntOrNull() ?: 0
+        val cleanStockStr = productStockInput.filter { it.isDigit() }
+        val stock = cleanStockStr.toIntOrNull() ?: 0
         val category = productCategoryInput
         val sku = productSkuInput.trim()
         val imageUri = productImageUriInput

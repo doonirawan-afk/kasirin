@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -776,6 +779,7 @@ fun ProductDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -879,82 +883,6 @@ fun ProductDialog(
                     }
                 }
 
-                // AI Auto-fill Card & Button
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = CosmicCyan.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, CosmicCyan.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = CosmicCyan,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = "Auto-Isi Data Produk AI",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White
-                                )
-                            }
-                            Button(
-                                onClick = { viewModel.autofillProductWithAi() },
-                                enabled = !viewModel.isAiAutofilling,
-                                colors = ButtonDefaults.buttonColors(containerColor = CosmicCyan),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.testTag("ai_autofill_button")
-                            ) {
-                                if (viewModel.isAiAutofilling) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(14.dp),
-                                        color = CosmicBackground,
-                                        strokeWidth = 2.dp
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Analisis...", fontSize = 11.sp, color = CosmicBackground, fontWeight = FontWeight.Bold)
-                                } else {
-                                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = CosmicBackground, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Isi via AI", fontSize = 11.sp, color = CosmicBackground, fontWeight = FontWeight.ExtraBold)
-                                }
-                            }
-                        }
-
-                        val statusMsg = viewModel.aiAutofillStatusMessage
-                        if (!statusMsg.isNullOrBlank()) {
-                            Text(
-                                text = statusMsg,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 11.sp,
-                                color = if (statusMsg.startsWith("✨")) CosmicGreen else if (statusMsg.startsWith("⚠️")) CosmicMagenta else Color.White.copy(alpha = 0.85f)
-                            )
-                        } else {
-                            Text(
-                                text = "Cukup scan barcode atau foto produk, AI akan otomatis mendeteksi nama, kategori, HPP & harga jual.",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 10.sp,
-                                color = Color.White.copy(alpha = 0.6f)
-                            )
-                        }
-                    }
-                }
-
                 // Name
                 OutlinedTextField(
                     value = viewModel.productNameInput,
@@ -966,6 +894,36 @@ fun ProductDialog(
                         .testTag("product_name_input"),
                     leadingIcon = { Icon(Icons.Default.DriveFileRenameOutline, contentDescription = null) }
                 )
+
+                // Category Selection with TextField & Horizontal Quick Chips
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = viewModel.productCategoryInput,
+                        onValueChange = { viewModel.productCategoryInput = it },
+                        label = { Text("Kategori Produk") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("product_category_input"),
+                        leadingIcon = { Icon(Icons.Default.Category, contentDescription = null) }
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        for (cat in categories) {
+                            val isSelected = viewModel.productCategoryInput.equals(cat, ignoreCase = true)
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { viewModel.productCategoryInput = cat },
+                                label = { Text(cat, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+                }
 
                 // SKU (Barcode)
                 OutlinedTextField(
@@ -983,8 +941,7 @@ fun ProductDialog(
                                         val rawValue = barcode.rawValue
                                         if (!rawValue.isNullOrBlank()) {
                                             viewModel.productSkuInput = rawValue
-                                            Toast.makeText(context, "Barcode $rawValue terdeteksi. Mengambil data AI...", Toast.LENGTH_SHORT).show()
-                                            viewModel.autofillProductWithAi(rawValue)
+                                            Toast.makeText(context, "Barcode $rawValue terdeteksi", Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                     .addOnFailureListener { e ->
@@ -1035,7 +992,18 @@ fun ProductDialog(
                 // Stock
                 OutlinedTextField(
                     value = viewModel.productStockInput,
-                    onValueChange = { viewModel.productStockInput = it },
+                    onValueChange = { input ->
+                        val clean = input.filter { it.isDigit() }
+                        val current = viewModel.productStockInput
+                        if (current == "0" && clean.length == 2) {
+                            // Typing a digit when field is "0" replaces the "0" (e.g. "0"+"1" or "1"+"0" -> "1")
+                            viewModel.productStockInput = clean.replace("0", "").ifEmpty { "0" }
+                        } else if (clean.length > 1 && clean.startsWith("0")) {
+                            viewModel.productStockInput = clean.dropWhile { it == '0' }.ifEmpty { "0" }
+                        } else {
+                            viewModel.productStockInput = clean
+                        }
+                    },
                     label = { Text("Stok Barang") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
@@ -1044,31 +1012,6 @@ fun ProductDialog(
                         .testTag("product_stock_input"),
                     leadingIcon = { Icon(Icons.Default.Inventory, contentDescription = null) }
                 )
-
-                // Category Selection Dropdown/Chips
-                Column {
-                    Text(
-                        text = "Kategori",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        for (cat in categories) {
-                            val isSelected = viewModel.productCategoryInput == cat
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { viewModel.productCategoryInput = cat },
-                                label = { Text(cat, fontSize = 12.sp) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
             }
         },
         confirmButton = {
